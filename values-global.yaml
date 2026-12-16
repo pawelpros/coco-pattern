@@ -4,8 +4,8 @@ global:
   # When true, child apps are managed by the vp-gitops ArgoCD instance — no second ArgoCD.
   singleArgoCD: true
   multiSourceRepoUrl: quay.io/validatedpatterns
-  storageProvider: lvm  # Options: hpp, lvm, external
-  clusterVersion: "4.22"  # OCP minor. 4.22 is fully qualified (connected + airgap, all topologies); 5.0 is qualified on bare-metal TDX / RHCOS 9 only (bare-metal chain loads overrides/values-5.0-baremetal.yaml — see the qualified-scope section in airgap/DEPLOY-RUNBOOK.md). The 4.19-4.21 overlays exist but are not covered by this branch's validation.
+  storageProvider: hpp  # Options: hpp, lvm, external
+  clusterVersion: "5.0"  # OCP minor. 4.22 is fully qualified (connected + airgap, all topologies); 5.0 is qualified on bare-metal TDX / RHCOS 9 only (bare-metal chain loads overrides/values-5.0-baremetal.yaml — see the qualified-scope section in airgap/DEPLOY-RUNBOOK.md). The 4.19-4.21 overlays exist but are not covered by this branch's validation.
   # Airgap / disconnected master switch. false (default, connected):
   # Intel DCAP zero-touch registration; trustee collateral from Intel PCS.
   # true: loads the airgap overlay (repoints subscriptions and workload
@@ -29,7 +29,7 @@ global:
   # This defines whether or not to use upstream resources for CoCo.
   # Defines whether or not the hub cluster can be used for confidential containers
   coco:
-    runtimeClassName: "kata-cc" # kata-cc (baremetal), kata-remote (Azure/AWS), kata-cc-nvidia-gpu (GPU)
+    runtimeClassName: "kata-cc-nvidia-gpu" # kata-cc (baremetal), kata-remote (Azure/AWS), kata-cc-nvidia-gpu (GPU)
     securityPolicyFlavour: "pinned" # pinned (DEFAULT: default-deny with generated digest-pinned allow-list), insecure, redhat-secure-gpg, redhat-secure-sigstore, signed or reject
     secured: true # true or false. If true, the cluster will be secured. If false, the cluster will be insecure.
     bypassAttestation: false
@@ -41,7 +41,7 @@ global:
       defaultVMFlavour: "Standard_DC2as_v5"
       VMFlavours: "Standard_DC2as_v5,Standard_DC4as_v5,Standard_DC8as_v5,Standard_DC16as_v5"
   hardware:
-    profile: intel-tdx  # Options: intel-tdx, amd-snp, intel-tdx-gpu, amd-snp-gpu
+    profile: intel-tdx-gpu  # Options: intel-tdx, amd-snp, intel-tdx-gpu, amd-snp-gpu
   cluster:
     # Hosted Control Planes (HCP) mode. When true, MachineConfig resources are skipped
     # (no Machine Config Daemon on HCP workers). The sandboxed-containers operator
@@ -56,7 +56,7 @@ main:
   #   baremetal-hub  — Bare metal hub (Trustee + ACM, mixed TDX/SNP, manages baremetal spokes)
   #   baremetal-spoke — Bare metal spoke (imported into ACM from baremetal-hub)
   #   trusted-hub    — Hub for multi-cluster Azure (Trustee + ACM, manages azure-spoke clusters)
-  clusterGroupName: azure
+  clusterGroupName: baremetal
   git:
     # Connected mode: repoURL is inferred from your local git remote.
     # Disconnected: uncomment and set to the HTTP URL served by git-http-server.py
