@@ -521,6 +521,27 @@ def command_tools(arguments: SimpleNamespace) -> None:
             arguments.ref,
         ],
         ["git", "-C", str(repository), "checkout", "--detach", arguments.ref],
+    ):
+        result = subprocess.run(command, check=False)
+        if result.returncode:
+            fail("failed to prepare the pinned Intel PcsClientTool")
+
+    pip_check = subprocess.run(
+        [sys.executable, "-m", "pip", "--version"],
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if pip_check.returncode:
+        pip_bootstrap = subprocess.run(
+            [sys.executable, "-m", "ensurepip", "--upgrade"], check=False
+        )
+        if pip_bootstrap.returncode:
+            fail(
+                f"pip is unavailable for {sys.executable} and could not be bootstrapped"
+            )
+
+    result = subprocess.run(
         [
             sys.executable,
             "-m",
@@ -529,10 +550,10 @@ def command_tools(arguments: SimpleNamespace) -> None:
             "-r",
             str(tool_dir / "requirements.txt"),
         ],
-    ):
-        result = subprocess.run(command, check=False)
-        if result.returncode:
-            fail("failed to prepare the pinned Intel PcsClientTool")
+        check=False,
+    )
+    if result.returncode:
+        fail("failed to install Intel PcsClientTool Python dependencies")
 
 
 def build_parser() -> argparse.ArgumentParser:

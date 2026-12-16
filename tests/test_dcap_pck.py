@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import struct
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -78,6 +79,44 @@ def test_read_api_key_removes_environment_value(monkeypatch):
 
     assert dcap_pck.read_api_key() == "test-canary"
     assert "INTEL_PCS_API_KEY" not in dcap_pck.os.environ
+
+
+def test_tools_bootstraps_pip_when_missing(monkeypatch, tmp_path: Path):
+    repository = tmp_path / "intel-dcap"
+    (repository / ".git").mkdir(parents=True)
+    tool_dir = repository / "tools" / "PcsClientTool"
+    tool_dir.mkdir(parents=True)
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        if command[-2:] == ["pip", "--version"]:
+            return subprocess.CompletedProcess(command, 1)
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(dcap_pck.subprocess, "run", run)
+
+    dcap_pck.command_tools(
+        type(
+            "Arguments",
+            (),
+            {
+                "repository": str(repository),
+                "pcsclient_dir": str(tool_dir),
+                "ref": "test-ref",
+            },
+        )()
+    )
+
+    assert [dcap_pck.sys.executable, "-m", "ensurepip", "--upgrade"] in calls
+    assert [
+        dcap_pck.sys.executable,
+        "-m",
+        "pip",
+        "install",
+        "-r",
+        str(tool_dir / "requirements.txt"),
+    ] in calls
 
 
 def test_platform_data_decoding_uses_exact_required_fields(monkeypatch):
