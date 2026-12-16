@@ -40,7 +40,7 @@ while [ $# -gt 0 ]; do
 done
 
 installed_version() {
-	command -v tdx-measure >/dev/null 2>&1 || return 1
+	[ -x "${INSTALL_DIR}/tdx-measure" ] || return 1
 	local staged
 	staged="$(python3 -c 'import json,sys
 try:
@@ -52,7 +52,7 @@ except Exception:
 }
 
 if [ "$FORCE" -eq 0 ] && installed_version; then
-	echo "tdx-measure $VERSION already staged ($(command -v tdx-measure))"
+	echo "tdx-measure $VERSION already staged (${INSTALL_DIR}/tdx-measure)"
 	exit 0
 fi
 

@@ -117,13 +117,22 @@ def check_tdx_measure():
     measurements and failing attestation (executables=Unexpected). Fail
     here, before any collection work, with the staging instructions.
     """
-    if shutil.which("tdx-measure") is None:
-        raise CollectionError(
-            "tdx-measure is required for bare metal TDX reference values "
-            "(veritas computes rtmr_1/rtmr_2 through it and silently skips "
-            "them when it is missing).\n"
-            "  Stage the pinned release with: scripts/stage-tdx-measure.sh"
+    if shutil.which("tdx-measure") is not None:
+        return
+
+    staged = Path.home() / ".coco-pattern" / "tdx-measure" / "tdx-measure"
+    if staged.is_file() and os.access(staged, os.X_OK):
+        os.environ["PATH"] = (
+            f"{staged.parent}{os.pathsep}{os.environ.get('PATH', '')}"
         )
+        return
+
+    raise CollectionError(
+        "tdx-measure is required for bare metal TDX reference values "
+        "(veritas computes rtmr_1/rtmr_2 through it and silently skips "
+        "them when it is missing).\n"
+        "  Stage the pinned release with: scripts/stage-tdx-measure.sh"
+    )
 
 
 def veritas_version():
