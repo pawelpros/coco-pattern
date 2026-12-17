@@ -15,7 +15,7 @@ Reference values are cryptographic measurements of the Trusted Computing Base (T
 
 Both platforms use the [veritas](https://github.com/confidential-devhub/veritas) tool. No cluster access is required — veritas computes expected measurements from OCP release artifacts or the dm-verity image.
 
-By default, `collect_firmware_refvals.py` collects reference values for **both TDX and SNP and merges them** into a single output, so one RVPS ConfigMap supports heterogeneous (mixed-TEE) deployments out of the box — see [Multi-Architecture Collection](#multi-architecture-collection) below.
+By default, `collect_firmware_refvals.py` collects reference values for **both TDX and SNP and merges them** into a single output. On bare metal it also includes both standard and NVIDIA GPU Kata runtime variants. One RVPS ConfigMap therefore supports heterogeneous TEE and runtime deployments out of the box — see [Multi-Architecture Collection](#multi-architecture-collection) below.
 
 ## Prerequisites
 
@@ -108,6 +108,12 @@ Output: `~/.coco-pattern/firmware-reference-values.json`
 
 Veritas resolves the kata-containers and edk2-ovmf RPMs from the OCP release payload (pinned by digest) and computes the expected firmware hashes.
 
+Bare-metal collection passes Veritas `--gpu` by default. Without an explicit
+kernel command line, this generates measurements for both the standard
+`kata-cc.initrd` runtime and the GPU-specific `kata-cc-nvidia-gpu.initrd`
+runtime and command line. Use `--no-gpu` only when GPU runtime measurements
+must be excluded.
+
 ### Script Options
 
 ```bash
@@ -126,6 +132,8 @@ Options:
                             (default: values-azure.yaml / values-baremetal.yaml,
                             matching --platform)
   -t, --tee <tdx|snp|both>  TEE type (default: both -- collects and merges both)
+  --gpu / --no-gpu          Bare metal: include both standard and NVIDIA GPU
+                            runtime variants (default: --gpu)
   --verify-tlog             Azure only: verify against Rekor instead of --skip-tlog
 ```
 

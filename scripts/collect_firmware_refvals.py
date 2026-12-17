@@ -8,7 +8,9 @@ Runs locally (no cluster pods required):
      dm-verity image (Azure).
   3. By default collects for BOTH TDX and SNP and merges the results, so a
      single output supports heterogeneous (mixed-TEE) deployments.
-  4. Saves to ~/.coco-pattern/ for loading into Vault via 'make load-secrets'.
+  4. On bare metal, includes both standard and NVIDIA GPU Kata runtime
+     measurements by default.
+  5. Saves to ~/.coco-pattern/ for loading into Vault via 'make load-secrets'.
 
 veritas is installed on the host via pip (see Prerequisites below) rather
 than run in a container. The container image this script used to run
@@ -370,6 +372,7 @@ def run_veritas(
     bot_version,
     output_dir,
     xfam_features,
+    gpu,
 ):
     args = [
         "veritas",
@@ -386,6 +389,11 @@ def run_veritas(
     version_flag = "--image-tag" if platform == "azure" else "--ocp-version"
     for version in versions:
         args.extend([version_flag, version])
+
+    # Veritas --gpu includes both the standard and kata-*-nvidia-gpu initrd
+    # and command-line variants when no explicit kernel command line is set.
+    if platform == "baremetal" and gpu:
+        args.append("--gpu")
 
     # XFAM CPU features only matter for TDX; only add for the tdx run to
     # avoid veritas's harmless-but-noisy "only relevant for TDX" warning.
@@ -545,6 +553,8 @@ def run(args):
     console.print(f"OSC version:    {', '.join(osc_versions)} (source: {osc_source})")
     console.print(f"Bot version:    {bot_version}")
     console.print(f"TEE Type(s):    {' '.join(tees_to_run)}")
+    if args.platform == "baremetal":
+        console.print(f"GPU variants:   {'included' if args.gpu else 'excluded'}")
     console.print(f"Output file:    {output_file}")
     console.print()
 
@@ -563,6 +573,7 @@ def run(args):
                 bot_version,
                 out_dir,
                 args.xfam_features,
+                args.gpu,
             )
             per_tee_values.append(extract_reference_values(out_dir / RVPS_FILENAME))
 
@@ -597,6 +608,7 @@ def run(args):
             if args.platform == "baremetal" and "tdx" in tees_to_run
             else None
         ),
+        "gpu": args.gpu if args.platform == "baremetal" else None,
     }
     manifest_file = output_file.with_suffix(".manifest.json")
     manifest_file.write_text(json.dumps(manifest, indent=2) + "\n")
@@ -686,6 +698,14 @@ def main(
             "x87,sse,avx,avx512,pkru,amx",
         ),
     ] = None,
+    gpu: Annotated[
+        bool,
+        typer.Option(
+            "--gpu/--no-gpu",
+            help="Bare metal only: include NVIDIA GPU Kata runtime variants "
+            "(default: enabled; also includes standard variants)",
+        ),
+    ] = True,
 ):
     args = SimpleNamespace(
         platform=platform,
@@ -697,6 +717,7 @@ def main(
         tee=tee,
         verify_tlog=verify_tlog,
         xfam_features=xfam_features or ["x87", "sse", "avx", "avx512", "pkru", "amx"],
+        gpu=gpu,
     )
     try:
         run(args)
