@@ -1,5 +1,5 @@
 ---
-- name: Reconcile KataConfig for GPU RuntimeClass
+- name: Reconcile KataConfig and NVIDIA GPU passthrough
   hosts: localhost
   connection: local
   become: false
@@ -12,6 +12,47 @@
         label_selectors:
           - "nvidia.com/gpu.present=true"
       register: gpu_nodes
+
+    # The GPU Operator can retain container-stack labels when installed before
+    # the passthrough workload mode is known, so enforce the full label state.
+    - name: Configure NVIDIA GPU nodes for Kata passthrough
+      kubernetes.core.k8s:
+        state: patched
+        merge_type: merge
+        api_version: v1
+        kind: Node
+        name: "{{ item.metadata.name }}"
+        definition:
+          metadata:
+            labels:
+              nvidia.com/gpu.workload.config: vm-passthrough
+              nvidia.com/gpu.deploy.vfio-manager: "true"
+              nvidia.com/gpu.deploy.kata-sandbox-device-plugin: "true"
+              nvidia.com/gpu.deploy.sandbox-validator: "true"
+              nvidia.com/gpu.deploy.client:
+              nvidia.com/gpu.deploy.container-toolkit: ""
+              nvidia.com/gpu.deploy.dcgm: ""
+              nvidia.com/gpu.deploy.dcgm-exporter: ""
+              nvidia.com/gpu.deploy.device-plugin: ""
+              nvidia.com/gpu.deploy.driver:
+              nvidia.com/gpu.deploy.gpu-feature-discovery: ""
+              nvidia.com/gpu.deploy.operator-validator: ""
+      loop: "{{ gpu_nodes.resources }}"
+      loop_control:
+        label: "{{ item.metadata.name }}"
+      when: >-
+        item.metadata.labels.get('nvidia.com/gpu.workload.config', '') != 'vm-passthrough' or
+        item.metadata.labels.get('nvidia.com/gpu.deploy.vfio-manager', '') != 'true' or
+        item.metadata.labels.get('nvidia.com/gpu.deploy.kata-sandbox-device-plugin', '') != 'true' or
+        item.metadata.labels.get('nvidia.com/gpu.deploy.sandbox-validator', '') != 'true' or
+        item.metadata.labels.get('nvidia.com/gpu.deploy.client', '') != '' or
+        item.metadata.labels.get('nvidia.com/gpu.deploy.container-toolkit', '') != '' or
+        item.metadata.labels.get('nvidia.com/gpu.deploy.dcgm', '') != '' or
+        item.metadata.labels.get('nvidia.com/gpu.deploy.dcgm-exporter', '') != '' or
+        item.metadata.labels.get('nvidia.com/gpu.deploy.device-plugin', '') != '' or
+        item.metadata.labels.get('nvidia.com/gpu.deploy.driver', '') != '' or
+        item.metadata.labels.get('nvidia.com/gpu.deploy.gpu-feature-discovery', '') != '' or
+        item.metadata.labels.get('nvidia.com/gpu.deploy.operator-validator', '') != ''
 
     - name: Check if kata-cc-nvidia-gpu RuntimeClass exists
       kubernetes.core.k8s_info:
@@ -38,5 +79,6 @@
       ansible.builtin.debug:
         msg: >-
           GPU nodes: {{ gpu_nodes.resources | length }},
+          Passthrough labels enforced: {{ gpu_nodes.resources | length > 0 }},
           RuntimeClass exists: {{ gpu_runtimeclass.resources | length > 0 }},
           Action: {{ 'triggered re-reconciliation' if (gpu_nodes.resources | length > 0 and gpu_runtimeclass.resources | length == 0) else 'no action needed' }}
