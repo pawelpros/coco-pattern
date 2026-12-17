@@ -24,7 +24,7 @@ spec:
       runtimeClassName: {{ .Values.runtimeClassName }}
       containers:
         - name: gpu-cc-verifier
-          image: quay.io/openshift_sandboxed_containers/gpu-verifier:ubi9
+          image: {{ include "gpu-workload.image" (dict "root" $ "image" .Values.image) }}
           imagePullPolicy: Always
           command: ["/bin/bash"]
           args:

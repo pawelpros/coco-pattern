@@ -32,7 +32,6 @@ MARKER_END = "# AIRGAP-PINNED-POLICY-END"
 REJECT = [{"type": "reject"}]
 ALLOW = [{"type": "insecureAcceptAnything"}]
 EXCLUDED_CHARTS = {"hello-denied"}  # the default-deny demo: must stay unpinned
-EXCLUDED_REFS = {"quay.io/openshift_sandboxed_containers/gpu-verifier:ubi9"}
 _REPO_SEG = re.compile(r"[a-z0-9]+(?:(?:[._]|__|[-]+)[a-z0-9]+)*")
 _HOST = re.compile(
     r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*"
@@ -85,7 +84,7 @@ def collect_refs(charts_dir: Path) -> list[str]:
             ref = values.get(field)
             if not isinstance(ref, str) or not ref:
                 continue
-            if chart in EXCLUDED_CHARTS or ref in EXCLUDED_REFS:
+            if chart in EXCLUDED_CHARTS:
                 print(f"excluding {chart} {field}: {ref}", file=sys.stderr)
                 continue
             if not is_digest_only(ref):

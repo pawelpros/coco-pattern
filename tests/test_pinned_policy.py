@@ -25,6 +25,7 @@ TEMPLATE = ROOT / "values-secret.yaml.template"
 MIRROR = "quay.example.com:443/mirror"  # placeholder, never a real registry
 HTTPD = "registry.redhat.io/ubi9/httpd-24@sha256:" + "a" * 64
 UBI = "registry.access.redhat.com/ubi9/ubi@sha256:" + "0" * 64
+GPU = "quay.io/openshift_sandboxed_containers/gpu-verifier@sha256:" + "b" * 64
 
 DENIED = "registry.access.redhat.com/ubi9/ubi@sha256:" + "9" * 64
 
@@ -59,10 +60,8 @@ def gen(charts, values, mirror=None):
 
 @pytest.fixture()
 def charts(tmp_path):
-    """Minimal workload set, including both exclusion shapes: a
-    digest-pinned demo chart (excluded by name — the digest is valid,
-    so ONLY the chart-name exclusion keeps it out) and the hard-coded
-    gpu-verifier hook reference (excluded by ref)."""
+    """Minimal workload set including a digest-pinned demo chart excluded
+    by name and an allowed digest-pinned GPU workload."""
 
     def add(name, text):
         (tmp_path / name).mkdir()
@@ -71,10 +70,7 @@ def charts(tmp_path):
     add("hello-openshift", f"image: {HTTPD}\n")
     add("kbs-access-curl", f"image: {HTTPD}\ninitImage: {UBI}\n")
     add("hello-denied", f"image: {DENIED}\n")
-    add(
-        "gpu-workload",
-        "image: quay.io/openshift_sandboxed_containers/gpu-verifier:ubi9\n",
-    )
+    add("gpu-workload", f"image: {GPU}\n")
     return tmp_path
 
 
@@ -96,7 +92,7 @@ def test_default_reject_present_and_keys_digest_only(charts, values):
     assert policy["default"] == [{"type": "reject"}]
     keys = policy_keys(text)
     assert keys and all(gpp.is_digest_only(k) for k in keys)
-    assert keys == sorted([HTTPD, UBI])  # deduped across charts, stable
+    assert keys == sorted([GPU, HTTPD, UBI])  # deduped across charts, stable
 
 
 def test_by_tag_and_tag_digest_refused(charts, values, tmp_path):
@@ -120,7 +116,7 @@ def test_exclusions_honored(charts, values):
     # the demo ref is a VALID digest-only reference: only the chart-name
     # exclusion keeps it out of the allow-list
     assert DENIED not in keys
-    assert "quay.io/openshift_sandboxed_containers/gpu-verifier:ubi9" not in keys
+    assert GPU in keys
     assert "excluding hello-denied" in result.stderr
 
 
@@ -185,7 +181,7 @@ def test_splice_replaces_marked_block_idempotently(tmp_path, charts, values):
     fields = _pinned_field(target)
     assert [f["name"] for f in fields][-1] == "pinned"
     assert list(json.loads(fields[-1]["value"])["transports"]["docker"]) == sorted(
-        [HTTPD, UBI]
+        [GPU, HTTPD, UBI]
     )
 
 
